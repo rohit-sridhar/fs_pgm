@@ -171,8 +171,8 @@ void DataLoader::load_sequences_and_labels_() {
                     std::vector<std::string> seq_labels = load_label_file_(label_path);
                     Eigen::MatrixXd sequence = load_sequence_file_(data_path);
                     
-                    labels[fname] = seq_labels;
-                    sequences[fname] = sequence;
+                    labels_[fname] = seq_labels;
+                    sequences_[fname] = sequence;
                 }
             }
         } else {
@@ -190,8 +190,8 @@ void DataLoader::load_sequences_and_labels_() {
  *  EigenMatrix and std::vector<std::string>>.
  */
 std::generator<SequenceAndLabel&&> DataLoader::stream_sequences_and_labels() const {
-    for (const auto& [fname, sequence] : sequences) {
-        const std::vector<std::string>& seq_labels = labels.at(fname);
+    for (const auto& [fname, sequence] : sequences_) {
+        const std::vector<std::string>& seq_labels = labels_.at(fname);
         SequenceAndLabel yield_struct(sequence, seq_labels);
         co_yield std::move(yield_struct);
     }
@@ -203,7 +203,7 @@ std::generator<SequenceAndLabel&&> DataLoader::stream_sequences_and_labels() con
  *  by a Sequence struct using the load function above.
  */
 std::generator<Sequence&&> DataLoader::stream_sequences() const {
-    for (const auto& [_, sequence] : sequences) {
+    for (const auto& [_, sequence] : sequences_) {
         Sequence yield_struct(sequence);
         co_yield std::move(yield_struct);
     }

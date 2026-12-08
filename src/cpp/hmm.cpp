@@ -200,7 +200,7 @@ void HMM::load_from_config(fs::path config_file) {
     std::vector<double> flat_data;
     
     size_t num_rows = 0;
-    size_t num_cols = 0;
+    // size_t num_cols = 0;
     
     while (std::getline(file, line)) {
         if (line.empty()) {

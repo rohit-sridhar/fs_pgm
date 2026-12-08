@@ -60,8 +60,8 @@ private:
     fs::path load_dir_;
     size_t num_files_;
     
-    std::unordered_map<fs::path, Eigen::MatrixXd> sequences;
-    std::unordered_map<fs::path, std::vector<std::string>> labels;
+    std::unordered_map<fs::path, Eigen::MatrixXd> sequences_;
+    std::unordered_map<fs::path, std::vector<std::string>> labels_;
     
     size_t count_data_files_() const;
     void load_sequences_and_labels_();

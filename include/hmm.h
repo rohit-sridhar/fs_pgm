@@ -161,7 +161,7 @@ private:
     void compute_gamma_(Eigen::MatrixXd& gamma, const Eigen::MatrixXd& alpha, const Eigen::MatrixXd& beta) const;
     void compute_xi_(Eigen::Tensor<double, 3>& xi, const Eigen::MatrixXd& alpha, const Eigen::MatrixXd& beta, const Eigen::MatrixXd& B) const;
     
-    void update_accumulators_(const Eigen::MatrixXd& gamma, const Eigen::Tensor<double, 3>& xi, const Eigen::VectorXd& obs, HMMSVBaumWelchAccumulator& acc) const;    
+    void update_accumulators_(const Eigen::MatrixXd& gamma, const Eigen::Tensor<double, 3>& xi, const Eigen::VectorXd& obs, HMMSVBaumWelchAccumulator& acc) const;
 };
 
 // class HMMSingleGaussian : public HMM {

@@ -55,4 +55,20 @@ struct HMMSVBaumWelchAccumulator : HMMBaumWelchAccumulator {
     }
 };
 
+class HMMSV : public HMM {
+    public:
+        explicit HMMSV(size_t n_states, std::vector<std::string>& labels) : HMM(n_states, labels) {};
+        
+        std::unique_ptr<HMMInitAccumulator> create_init_accumulator() const override;
+        std::unique_ptr<HMMBaumWelchAccumulator> create_baum_welch_accumulator() const override;
+
+        void init_accumulate(const Eigen::VectorXd& obs, const std::vector<std::string>& labels, HMMInitAccumulator& acc) const override;
+        void init_summarize(HMMInitAccumulator& acc) override;
+        
+        void baum_welch_accumulate(const Eigen::VectorXd& obs, HMMBaumWelchAccumulator& acc) const override;
+        void baum_welch_summarize(HMMBaumWelchAccumulator& acc) override;
+
+    private:
+        void update_baum_welch_accumulators_(const Eigen::MatrixXd& gamma, const Eigen::Tensor<double, 3>& xi, const Eigen::VectorXd& obs, HMMBaumWelchAccumulator& acc) const;
+};
 

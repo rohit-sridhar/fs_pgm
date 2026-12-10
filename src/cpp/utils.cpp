@@ -31,7 +31,9 @@ namespace utils {
     // These lambdas print to std cout in case they are not redefined
     // using the setter functions below. DEBUG is left empty, since 
     // we won't be able to turn these off (for now).
-    CppLogger::LogCallback CppLogger::debug = [](std::string msg) {};
+    CppLogger::LogCallback CppLogger::debug = [](std::string msg) {
+        std::cout << "[C++ DEBUG]: " << msg << std::endl;
+    };
     CppLogger::LogCallback CppLogger::info = [](std::string msg) {
         std::cout <<  "[C++ INFO]: " << msg << std::endl;
     };

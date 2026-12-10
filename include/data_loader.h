@@ -43,7 +43,7 @@ struct SequenceAndLabel {
 
 class DataLoader {
 public:
-    DataLoader(const fs::path& load_dir);
+    explicit DataLoader(const fs::path& load_dir);
 
     inline static const std::string datafile_extension = ".dat";
     inline static const std::string labfile_extension = ".lab";

@@ -138,10 +138,16 @@ NB_MODULE(_pgm, m) {
     // set hmm model module expositions
     nb::class_<HMM>(models_m, "HMM")
         .def(
-            nb::init<size_t, std::vector<std::string>&>(),
+            nb::new_(&HMM::create_hmm),
+            nb::arg("dim"),
             nb::arg("n_states"),
             nb::arg("label_set")
         )
+        // .def(
+        //     nb::init<size_t, std::vector<std::string>&>(),
+        //     nb::arg("n_states"),
+        //     nb::arg("label_set")
+        // )
         .def("load_from_config", &HMM::load_from_config)
         .def_prop_ro("start_priors", &HMM::get_start_priors, nb::rv_policy::reference_internal)
         .def_prop_ro("end_priors", &HMM::get_end_priors, nb::rv_policy::reference_internal)

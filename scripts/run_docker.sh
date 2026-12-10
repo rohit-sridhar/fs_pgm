@@ -37,6 +37,8 @@ islr_mputils_out_path="${ISLR_MPUTILS_OUT_PATH:-${PROJECTS_ROOT}/deep_learning/I
 vimrc_dir="${VIM_DIR:-${HOME}/.vim}"
 vimrc_file="${MYVIMRC:-${HOME}/.vimrc}"
 gitconfig_file="${GIT_CONFIG_GLOBAL:-${HOME}/.gitconfig}"
+# gh_token_file="${HOME}/.secrets/.git_token"
+# -e GH_TOKEN="$(cat ${gh_token_file})"
 
 case "$cmd" in
     ils)

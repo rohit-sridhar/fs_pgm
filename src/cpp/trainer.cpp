@@ -26,19 +26,18 @@ HMMTrainer::HMMTrainer(
 }
 
 void HMMTrainer::initialize() {
-    size_t n_states = hmm_.get_n_states();
-    HMMSVInitAccumulator global_acc = hmm_.create_init_accumulator();
+    auto global_acc = hmm_.create_init_accumulator();
     
     // Initialize useful variables for the loop
-    size_t i = 0;
     size_t total_files = data_loader_.get_num_files();
     
     // Useful vectors containing batch and accumulators
     std::vector<SequenceAndLabel> batch_files;
-    std::vector<HMMSVInitAccumulator> local_accs;
+    std::vector<std::unique_ptr<HMMInitAccumulator>> local_accs;
     for (size_t i = 0; i < max_batch_files_; ++i)
         local_accs.push_back(hmm_.create_init_accumulator());
     
+    size_t i = 0;
     for (auto&& pair : data_loader_.stream_sequences_and_labels()) {
         // increment i first so modulo batch_size doesn't include the empty batch
         if (batch_files.size() == max_batch_files_)
@@ -62,40 +61,38 @@ void HMMTrainer::initialize() {
                 const Eigen::MatrixXd& sequence = batch_pair.data;
                 const std::vector<std::string>& labels = batch_pair.labels;
                 
-                local_accs[j].clear();
+                local_accs[j]->clear();
                 try {
-                    hmm_.init_accumulate(sequence, labels, local_accs[j]);
-                } catch (std::invalid_argument e) {
+                    hmm_.init_accumulate(sequence, labels, *local_accs[j]);
+                } catch (const std::invalid_argument& e) {
                     log_error() << e.what();
                 }
             }
             
             // update global acc
             for (j = 0; j < batch_size; ++j)
-                global_acc += local_accs[j];
+                *global_acc += *local_accs[j];
         }
     }
 
     log_debug() << "Running init_summarize";
-    hmm_.init_summarize(global_acc);
+    hmm_.init_summarize(*global_acc);
     log_debug() << "Finished init_summarize";
 }
 
 void HMMTrainer::train_step() {
-    size_t n_states = hmm_.get_n_states();
-    
     // Initialize useful variables for the loop
     size_t total_files = data_loader_.get_num_files();
     
     // global accumulator for parallelized loop below.
     // accumulates in pragma omp critical.
     log_debug() << "Creating global acc\n";
-    HMMSVBaumWelchAccumulator global_acc = hmm_.create_baum_welch_accumulator();
+    auto global_acc = hmm_.create_baum_welch_accumulator();
     log_debug() << "Created global acc\n";
 
     // Useful vectors containing batch and accumulators
     std::vector<Sequence> batch_files;
-    std::vector<HMMSVBaumWelchAccumulator> local_accs;
+    std::vector<std::unique_ptr<HMMBaumWelchAccumulator>> local_accs;
     for (size_t i = 0; i < max_batch_files_; ++i) {
         local_accs.push_back(hmm_.create_baum_welch_accumulator());
         log_debug() << "Created local accs\n";
@@ -122,19 +119,19 @@ void HMMTrainer::train_step() {
             for (j = 0; j < batch_size; ++j) {
                 const Eigen::MatrixXd& sequence_data = batch_files[j].data;
                 log_debug() << "clear batch " << j << " acc.\n";
-                local_accs[j].clear();
+                local_accs[j]->clear();
                 log_debug() << "accumulating batch " << j << ".\n";
-                hmm_.baum_welch_accumulate(sequence_data, local_accs[j]);
+                hmm_.baum_welch_accumulate(sequence_data, *local_accs[j]);
             }
             
             // update global acc
             for (j = 0; j < batch_size; ++j)
-                global_acc += local_accs[j];
+                *global_acc += *local_accs[j];
         }
     }
 
     log_debug() << "Running baum_welch_summarize";
-    hmm_.baum_welch_summarize(global_acc);
+    hmm_.baum_welch_summarize(*global_acc);
     log_debug() << "Finished baum_welch_summarize";
 
     log_debug() << "Trained HMM: \n"<< hmm_;

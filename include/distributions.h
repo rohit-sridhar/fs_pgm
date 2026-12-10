@@ -8,7 +8,7 @@
 class Gaussian {
 public:
     virtual ~Gaussian() = default;
-    Gaussian(size_t n_states, size_t dim);
+    explicit Gaussian(size_t n_states, size_t dim);
     
     virtual Eigen::MatrixXd pdf(const Eigen::MatrixXd& X) const = 0;
     
@@ -40,7 +40,8 @@ private:
  */
 class SingleDimensionalGaussian : public Gaussian {
 public:
-    SingleDimensionalGaussian(size_t n_states);
+    explicit SingleDimensionalGaussian(size_t n_states);
+
     Eigen::MatrixXd pdf(const Eigen::MatrixXd& X) const override;
     
     // additional setters (define in cpp file since they do validation)
@@ -62,7 +63,7 @@ protected:
  */
 class MultiDimensionalGaussian : public Gaussian {
 public:
-    MultiDimensionalGaussian(size_t n_states, size_t dim, bool diag);
+    explicit MultiDimensionalGaussian(size_t n_states, size_t dim, bool diag);
     
     using DynamicStride = Eigen::Stride<Eigen::Dynamic, Eigen::Dynamic>;
     using TensorStrideMap = Eigen::Map<Eigen::MatrixXd, 0, DynamicStride>;

@@ -9,7 +9,8 @@ set(CMAKE_CXX_COMPILER g++-14)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_BUILD_TYPE Debug)
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra -Wshadow")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra")
+# -Wshadow
 
 # find Python package
 find_package(Python COMPONENTS Interpreter Development.Module REQUIRED)
@@ -27,7 +28,7 @@ find_package(OpenMP REQUIRED)
 find_package(nanobind CONFIG REQUIRED)
 
 # Create core C++ libraries
-add_library(hmm_core STATIC ${CMAKE_CURRENT_SOURCE_DIR}/src/cpp/hmm.cpp)
+add_library(hmm_core STATIC ${CMAKE_CURRENT_SOURCE_DIR}/src/cpp/hmm.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/cpp/hmm_sv_gaussian.cpp)
 add_library(trainer_core STATIC ${CMAKE_CURRENT_SOURCE_DIR}/src/cpp/trainer.cpp)
 add_library(distributions_core STATIC ${CMAKE_CURRENT_SOURCE_DIR}/src/cpp/distributions.cpp)
 add_library(data_loader_core STATIC ${CMAKE_CURRENT_SOURCE_DIR}/src/cpp/data_loader.cpp)

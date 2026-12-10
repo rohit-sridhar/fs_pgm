@@ -39,14 +39,16 @@ SingleDimensionalGaussian::SingleDimensionalGaussian(size_t n_states) : Gaussian
 }
 
 void SingleDimensionalGaussian::set_means(const Eigen::VectorXd& means) {
-    if (means.size() != get_n_states())
+    Eigen::Index n_states = get_n_states();
+    if (means.size() != n_states)
         throw std::invalid_argument("error setting means: first dim must be n_states. last dim must be 1.");
     
     means_ = means;
 }
 
 void SingleDimensionalGaussian::set_std_devs(const Eigen::VectorXd& std_devs) {
-    if (std_devs.size() != get_n_states())
+    Eigen::Index n_states = get_n_states();
+    if (std_devs.size() != n_states)
         throw std::invalid_argument("error setting std devs: first dim must be n_states. last dim must be 1.");
     
     std_devs_ = std_devs;
@@ -128,7 +130,7 @@ void MultiDimensionalGaussian::init_covs_() {
 Eigen::MatrixXd MultiDimensionalGaussian::pdf(const Eigen::MatrixXd& X) const {
     using namespace Eigen;
     size_t n_states = get_n_states();
-    size_t dim = get_dim();
+    Eigen::Index dim = get_dim();
     
     if (X.cols() != dim) {
         std::string error_msg = std::format("error. data passed to function must have {} dims.", dim);
@@ -155,7 +157,7 @@ Eigen::MatrixXd MultiDimensionalGaussian::pdf(const Eigen::MatrixXd& X) const {
         auto exponent = (diffs_cov.array() * diffs.array()).rowwise().sum();
 
         double scalar = 1.0 / (std::pow(2.0 * M_PI, dim / 2.0) * std::sqrt(cov.determinant()));
-        probs.row(i) = exponent.transpose().array() * scalar;
+        probs.row(i) = (-0.5 * exponent).array().exp() * scalar;
     }
     
     return probs;
@@ -166,9 +168,11 @@ Eigen::MatrixXd MultiDimensionalGaussian::pdf(const Eigen::MatrixXd& X) const {
  */
 void MultiDimensionalGaussian::set_covs(const Eigen::Tensor<double, 3, Eigen::ColMajor>& covs) {
     const auto& dims = covs.dimensions();
-    size_t dim = get_dim();
     
-    if (dims[0] != get_n_states() || dims[1] != dim || dims[2] != dim)
+    Eigen::Index n_states = get_n_states();
+    Eigen::Index dim = get_dim();
+    
+    if (dims[0] != n_states || dims[1] != dim || dims[2] != dim)
         throw std::invalid_argument("first dim must be n_states. last 2 dims must be size dim.");
     
     covs_ = covs;

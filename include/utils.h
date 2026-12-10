@@ -60,7 +60,7 @@ namespace utils {
         CppLogger::LogCallback& cb;
         std::ostringstream oss;
         
-        LogStream(CppLogger::LogCallback& callback) : cb(callback) {}
+        explicit LogStream(CppLogger::LogCallback& callback) : cb(callback) {}
         ~LogStream();
         
         // Accept any streamable type

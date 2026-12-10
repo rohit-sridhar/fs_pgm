@@ -26,9 +26,6 @@
 
 namespace fs = std::filesystem;
 
-struct HMMSVInitAccumulator;
-struct HMMSVBaumWelchAccumulator;
-
 // The accumulators below work for initialization and baum welch.
 // They accumulate (sums) of values in parallel and the HMM class
 // aggregates (averages, or keeps the sum) them after the threads
@@ -47,7 +44,7 @@ struct HMMInitAccumulator {
         obs_count.setZero(n_states);
     }
 
-    virtual HMMInitAccumulator& operator+=(const HMMInitAccumulator& acc) {
+    HMMInitAccumulator& operator+=(const HMMInitAccumulator& acc) {
         obs_count += acc.obs_count;
         return *this;
     }
@@ -88,7 +85,8 @@ struct HMMBaumWelchAccumulator {
 
 class HMM {
 public:
-    HMM(size_t n_states, std::vector<std::string>& labels);
+    static std::unique_ptr<HMM> create_hmm(size_t n_states, size_t dim, std::vector<std::string>& labels);
+    virtual ~HMM() = default;
 
     // EigenRef declarations for zero copy references
     using Refd = Eigen::Ref<Eigen::MatrixXd, 0, Eigen::Stride<Eigen::Dynamic, Eigen::Dynamic>>;
@@ -113,10 +111,10 @@ public:
     // Finally, init_accumulate should be called to gather
     // flat start init accumulators into the emissions.
     // void init_reset_accumulators();
-    void init_accumulate(const Eigen::VectorXd& obs, const std::vector<std::string>& labels, HMMSVInitAccumulator& acc) const;
-    void init_summarize(HMMSVInitAccumulator& acc);
-    // virtual void init_accumulate(const Eigen::VectorXd& obs, const std::vector<std::string>& labels, HMMInitAccumulator& acc) const = 0;
-    // virtual void init_summarize(HMMInitAccumulator& acc) = 0;
+    // void init_accumulate(const Eigen::VectorXd& obs, const std::vector<std::string>& labels, HMMSVInitAccumulator& acc) const;
+    // void init_summarize(HMMSVInitAccumulator& acc);
+    virtual void init_accumulate(const Eigen::VectorXd& obs, const std::vector<std::string>& labels, HMMInitAccumulator& acc) const = 0;
+    virtual void init_summarize(HMMInitAccumulator& acc) = 0;
     
     // baum welch and public helpers
     // First, baum_welch_reset_accumulators should be called.
@@ -124,9 +122,10 @@ public:
     // Then baum_welch_update_params. Calling the three in sequence
     // repeatedly forms multiple iterations of baum welch.
     // void baum_welch_reset_accumulators();
-    void baum_welch_accumulate(const Eigen::VectorXd& obs, HMMSVBaumWelchAccumulator& acc) const;
-    void baum_welch_summarize(HMMSVBaumWelchAccumulator& acc);
-    // virtual void baum_welch_summarize(HMMBaumWelchAccumulator& acc) = 0;
+    // void baum_welch_accumulate(const Eigen::VectorXd& obs, HMMSVBaumWelchAccumulator& acc) const;
+    // void baum_welch_summarize(HMMSVBaumWelchAccumulator& acc);
+    virtual void baum_welch_accumulate(const Eigen::VectorXd& obs, HMMBaumWelchAccumulator& acc) const = 0;
+    virtual void baum_welch_summarize(HMMBaumWelchAccumulator& acc) = 0;
     
     // getters
     size_t get_n_states() const { return n_states_; };
@@ -138,10 +137,13 @@ public:
     const Gaussian& get_emissions() const { return emissions_; };
     const std::vector<std::string>& get_labels() const { return label_vec_; };
 
-    HMMSVInitAccumulator create_init_accumulator() const;
-    HMMSVBaumWelchAccumulator create_baum_welch_accumulator() const;
+    virtual std::unique_ptr<HMMInitAccumulator> create_init_accumulator() const = 0;
+    virtual std::unique_ptr<HMMBaumWelchAccumulator> create_baum_welch_accumulator() const = 0;
 
-private:
+protected:
+    explicit HMM(size_t n_states, std::vector<std::string>& labels);
+
+// private: TODO Make private again when building MV Gaussian
     size_t n_states_;
     size_t states_per_label_;
     
@@ -161,15 +163,9 @@ private:
     void compute_gamma_(Eigen::MatrixXd& gamma, const Eigen::MatrixXd& alpha, const Eigen::MatrixXd& beta) const;
     void compute_xi_(Eigen::Tensor<double, 3>& xi, const Eigen::MatrixXd& alpha, const Eigen::MatrixXd& beta, const Eigen::MatrixXd& B) const;
     
-    void update_accumulators_(const Eigen::MatrixXd& gamma, const Eigen::Tensor<double, 3>& xi, const Eigen::VectorXd& obs, HMMSVBaumWelchAccumulator& acc) const;
+    virtual void update_baum_welch_accumulators_(const Eigen::MatrixXd& gamma, const Eigen::Tensor<double, 3>& xi, const Eigen::VectorXd& obs, HMMBaumWelchAccumulator& acc) const = 0;
 };
 
-// class HMMSingleGaussian : public HMM {
-// //     public:
-// //         void init_accumulate(const Eigen::VectorXd& obs, const std::vector<std::string>& labels, HMMInitAccumulator& acc) const override;
-// //         void init_summarize(HMMInitAccumulator& acc) override;
-// //         virtual void baum_welch_summarize(HMMBaumWelchAccumulator& acc) override;
-// };
 
 std::ostream& operator<<(std::ostream& os, const HMM& hmm);
 

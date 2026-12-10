@@ -15,7 +15,14 @@
 #include "utils.h"
 
 /**************************************** CONSTRUCTOR ****************************************/
+std::unique_ptr<HMM> HMM::create_hmm(size_t n_states, size_t dim, std::vector<std::string>& labels) {
+    return std::make_unique<HMMSV>(n_states, labels);
+}
+
 /*
+ * The constructor below is protected. It can't be called by third party code. Use the factory
+ * function defined above instead.
+ *
  * HMM Constructor. First, Checks validity of n_states (can't be 0 and must be a multiple of
  * len(labels)). Then sets states per label to the positive int states_per_label. Finally,
  * sets the reverse map (label -> index) from the forward map, label_vec_ (index -> label).
@@ -65,7 +72,7 @@ void HMM::forward_(Eigen::MatrixXd& alpha, Eigen::VectorXd& c, const Eigen::Matr
     c(0) = 1.0 / alpha.col(0).sum();
     alpha.col(0) *= c(0);
     
-    for (size_t t = 1; t < alpha.cols(); ++t) {
+    for (Eigen::Index t = 1; t < alpha.cols(); ++t) {
         auto prev = transp_.transpose() * alpha.col(t - 1);
         alpha.col(t) = B.col(t).array() * prev.array();
         
@@ -151,30 +158,6 @@ void HMM::compute_xi_(Eigen::Tensor<double, 3>& xi, const Eigen::MatrixXd& alpha
     // }
 }
 
-/*
- * update accumulators
- */
-void HMM::update_accumulators_(
-    const Eigen::MatrixXd& gamma,
-    const Eigen::Tensor<double, 3>& xi,
-    const Eigen::VectorXd& obs,
-    HMMSVBaumWelchAccumulator& acc
-) const {
-    using namespace Eigen;
-    
-    acc.start_priors += gamma.col(0);
-    acc.end_priors += gamma.col(gamma.cols() - 1);
-    
-    acc.gamma += gamma.rowwise().sum();
-    std::array<int, 1> time_dim = {0};
-    Tensor<double, 2> xi_sum_t = xi.sum(time_dim);
-    Map<MatrixXd> xi_sum(xi_sum_t.data(), xi.dimension(1), xi.dimension(2));
-    acc.xi += xi_sum;
-    
-    acc.obs.noalias() += (gamma * obs);
-    acc.obs_sq.noalias() += (gamma * obs.array().square().matrix());
-}
-
 /**************************************** PUBLIC FXN ****************************************/
 
 /*
@@ -247,131 +230,6 @@ void HMM::load_from_config(fs::path config_file) {
     
     log_info() << "Successfully loaded start priors, end priors and transp from: " << config_file.filename();
 }
-
-/*
- * Initialize the Hidden Markov Model. For now it just initializes
- * emissions. The user is expected to initialize transp and start/end
- * priors.
- *
- * The user should call init_reset_accumulators before calling
- * this function.
- */
-//TODO CHANGES BY SUBCLASS
-void HMM::init_accumulate(
-    const Eigen::VectorXd& obs,
-    const std::vector<std::string>& labels,
-    HMMSVInitAccumulator& acc
-) const {
-    // TODO add this to all functions using Eigen
-    using namespace Eigen;
-    
-    // fpl is frames per label and fps is frames per state.
-    // 1 label may correspond to a state or multiple.
-    size_t fpl = obs.size() / labels.size();
-    size_t fps = obs.size() / n_states_;
-    
-    if (fps <= HMM::MIN_FRAMES_PER_LABEL)
-        std::invalid_argument("There are too few observations per label. Skipping this sequence.");
-    if (fps <= HMM::MIN_FRAMES_PER_STATE)
-        std::invalid_argument("There are too few observations per state. Skipping this sequence.");
-    
-    for (size_t i = 0; i < labels.size(); ++i) {
-        size_t start_obs = i * fpl;
-        size_t end_obs = start_obs + fpl - 1;
-        if (i == labels.size() - 1)
-            end_obs = obs.size() - 1;
-        
-        size_t start_state = label_map_.at(labels[i]) * states_per_label_;
-        size_t end_state = start_state + states_per_label_ - 1;
-        
-        Refd acc_means = acc.means(seq(start_state, end_state));
-        Refd acc_std_devs = acc.std_devs(seq(start_state, end_state));
-        Refi acc_obs_count = acc.obs_count(seq(start_state, end_state));
-        ConstRefd obs_seg = obs(seq(start_obs, end_obs));
-        
-        acc_means.array() += obs_seg.sum();
-        auto acc_means_mat = acc_means.replicate(1, obs_seg.size());
-        auto obs_seg_mat = obs_seg.transpose().replicate(acc_means.size(), 1);
-        auto mean_diffs = acc_means_mat - obs_seg_mat;
-        
-        acc_std_devs.array() += mean_diffs.array().square().rowwise().sum();
-        
-        // we don't add by fpl here because the last segment may be longer
-        acc_obs_count.array() += (end_obs - start_obs + 1);
-    }
-}
-
-/*
- * Updates emissions mean and std dev params.
- */
-//TODO CHANGES BY SUBCLASS
-void HMM::init_summarize(HMMSVInitAccumulator& acc) {
-    auto& acc_obs_count_dbl = acc.obs_count.cast<double>();
-    emissions_.set_means(acc.means.array() / acc_obs_count_dbl.array());
-    emissions_.set_std_devs((acc.std_devs.array() / acc_obs_count_dbl.array()).array().sqrt());
-}
-
-/*
- * Single iteration of baum welch. Takes an
- * observation and accumulates gamma, xi and obs/obs^2.
- */
-void HMM::baum_welch_accumulate(
-    const Eigen::VectorXd& obs,
-    HMMSVBaumWelchAccumulator& acc
-) const {
-    using namespace Eigen;
-    size_t T = obs.size();
-    
-    MatrixXd alpha = MatrixXd::Zero(n_states_, T);
-    MatrixXd beta = MatrixXd::Zero(n_states_, T);
-    
-    MatrixXd B = emissions_.pdf(obs);
-    
-    VectorXd c = VectorXd::Zero(T);
-    forward_(alpha, c, B);
-    backward_(beta, c, B);
-    
-    MatrixXd gamma = MatrixXd::Zero(n_states_, T);
-    compute_gamma_(gamma, alpha, beta);
-    
-    Tensor<double, 3> xi(T - 1, n_states_, n_states_);
-    compute_xi_(xi, alpha, beta, B);
-    
-    update_accumulators_(gamma, xi, obs, acc);
-}
-
-/*
- * Updates params using accumulators. baum welch
- * automatically updates the accumulators by aggregating
- * data. This step fills in params after an entire batch
- * has been accumulated.
- */
-//TODO CHANGES BY SUBCLASS
-void HMM::baum_welch_summarize(
-    HMMSVBaumWelchAccumulator& acc
-) {
-    using namespace Eigen;
-    
-    start_priors_ = acc.start_priors / acc.start_priors.sum();
-    end_priors_ = acc.end_priors / acc.end_priors.sum();
-    
-    VectorXd transp_norm = (acc.gamma.array() - acc.end_priors.array()).cwiseMax(HMM::FLOOR_VAL);
-    transp_ = acc.xi.array().colwise() / transp_norm.array();
-    
-    emissions_.set_means(acc.obs.array() / acc.gamma.array());
-    VectorXd variances = (acc.obs_sq.array() / acc.gamma.array()) - emissions_.get_means().array().square();
-    log_debug() << "variances \n" << variances.cwiseMax(HMM::FLOOR_VAL);
-    emissions_.set_std_devs(variances.cwiseMax(HMM::FLOOR_VAL).array().sqrt());
-}
-
-HMMSVInitAccumulator HMM::create_init_accumulator() const {
-    return HMMSVInitAccumulator(n_states_);
-};
-
-HMMSVBaumWelchAccumulator HMM::create_baum_welch_accumulator() const {
-    log_debug() << "n_states_: " << n_states_ << "\n";
-    return HMMSVBaumWelchAccumulator(n_states_);
-};
 
 // overload ostream for clean print
 std::ostream& operator<<(std::ostream& os, const HMM& hmm) {

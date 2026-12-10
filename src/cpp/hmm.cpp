@@ -15,7 +15,7 @@
 #include "utils.h"
 
 /**************************************** CONSTRUCTOR ****************************************/
-std::unique_ptr<HMM> HMM::create_hmm(size_t n_states, size_t dim, std::vector<std::string>& labels) {
+std::unique_ptr<HMM> HMM::create_hmm(size_t dim, size_t n_states, std::vector<std::string>& labels) {
     return std::make_unique<HMMSV>(n_states, labels);
 }
 
@@ -35,13 +35,15 @@ HMM::HMM (
     emissions_(n_states) {
     
     if (n_states_ == 0) {
-        log_error() << "n_states must be > 0";
-        throw std::invalid_argument("n_states must be > 0");
+        log_error() << "n_states (" << n_states_ << ") must be > 0";
+        throw std::invalid_argument("");
     }
     
     if (n_states_ % label_vec_.size() != 0) {
-        log_error() << "The number of labels must divide n_states with no remainder";
-        throw std::invalid_argument("The number of labels must divide n_states with no remainder");
+        log_error() << "The number of labels (" << label_vec_.size() << ")"
+                    << " must divide n_states (" << n_states_ << ")"
+                    << " with no remainder";
+        throw std::invalid_argument("");
     }
     
     states_per_label_ = n_states_ / label_vec_.size();

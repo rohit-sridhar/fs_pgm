@@ -44,7 +44,7 @@ struct HMMInitAccumulator {
         obs_count.setZero(n_states);
     }
 
-    HMMInitAccumulator& operator+=(const HMMInitAccumulator& acc) {
+    virtual HMMInitAccumulator& operator+=(const HMMInitAccumulator& acc) {
         obs_count += acc.obs_count;
         return *this;
     }
@@ -64,7 +64,7 @@ struct HMMBaumWelchAccumulator {
         clear();
     }
     
-    void clear() {
+    virtual void clear() {
         start_priors.setZero(n_states);
         end_priors.setZero(n_states);
         
@@ -72,7 +72,7 @@ struct HMMBaumWelchAccumulator {
         xi.setZero(n_states, n_states);
     }
 
-    HMMBaumWelchAccumulator& operator+=(const HMMBaumWelchAccumulator& acc) {
+    virtual HMMBaumWelchAccumulator& operator+=(const HMMBaumWelchAccumulator& acc) {
         start_priors += acc.start_priors;
         end_priors += acc.end_priors;
 
@@ -85,7 +85,7 @@ struct HMMBaumWelchAccumulator {
 
 class HMM {
 public:
-    static std::unique_ptr<HMM> create_hmm(size_t n_states, size_t dim, std::vector<std::string>& labels);
+    static std::unique_ptr<HMM> create_hmm(size_t dim, size_t n_states, std::vector<std::string>& labels);
     virtual ~HMM() = default;
 
     // EigenRef declarations for zero copy references

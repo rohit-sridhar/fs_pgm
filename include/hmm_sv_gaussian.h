@@ -20,11 +20,13 @@ struct HMMSVInitAccumulator : HMMInitAccumulator {
         std_devs.setZero(n_states);
     }
 
-    HMMSVInitAccumulator& operator+=(const HMMSVInitAccumulator& acc) {
+    HMMInitAccumulator& operator+=(const HMMInitAccumulator& acc) override {
         HMMInitAccumulator::operator+=(acc);
 
-        means += acc.means;
-        std_devs += acc.std_devs;
+        const auto& sv_acc = static_cast<const HMMSVInitAccumulator&>(acc);
+
+        means += sv_acc.means;
+        std_devs += sv_acc.std_devs;
 
         return *this;
     }
@@ -38,18 +40,20 @@ struct HMMSVBaumWelchAccumulator : HMMBaumWelchAccumulator {
         clear();
     }
     
-    void clear() {
+    void clear() override {
         HMMBaumWelchAccumulator::clear();
         
         obs.setZero(n_states);
         obs_sq.setZero(n_states);
     }
     
-    HMMSVBaumWelchAccumulator& operator+=(const HMMSVBaumWelchAccumulator& acc) {
+    HMMBaumWelchAccumulator& operator+=(const HMMBaumWelchAccumulator& acc) override {
         HMMBaumWelchAccumulator::operator+=(acc);
         
-        obs += acc.obs;
-        obs_sq += acc.obs_sq;
+        const auto& sv_acc = static_cast<const HMMSVBaumWelchAccumulator&>(acc);
+
+        obs += sv_acc.obs;
+        obs_sq += sv_acc.obs_sq;
         
         return *this;
     }

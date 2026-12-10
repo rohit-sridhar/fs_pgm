@@ -2,10 +2,11 @@ cmake_minimum_required(VERSION 3.15...3.27)
 
 # FIX: Explicitly set the project name and designate CXX (C++) as the language
 project(pgm_project LANGUAGES CXX)
+include(CTest)
+option(BUILD_CPP_TESTS "Build C++ unit tests" OFF)
 
 # Set C++ Standard (Required by Eigen and nanobind)
 set(CMAKE_CXX_STANDARD 23)
-set(CMAKE_CXX_COMPILER g++-14)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_BUILD_TYPE Debug)
@@ -49,13 +50,14 @@ target_include_directories(distributions_core PUBLIC include)
 target_include_directories(data_loader_core PUBLIC include)
 target_include_directories(utils_core PUBLIC include)
 
+#     ${CMAKE_CURRENT_SOURCE_DIR}/src/cpp/hmm.cpp
+#     ${CMAKE_CURRENT_SOURCE_DIR}/src/cpp/trainer.cpp
+#     ${CMAKE_CURRENT_SOURCE_DIR}/src/cpp/data_loader.cpp
+#     ${CMAKE_CURRENT_SOURCE_DIR}/src/cpp/utils.cpp
+
 # nanobind modules to expose them to python interface
 nanobind_add_module(
     _pgm
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/cpp/hmm.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/cpp/trainer.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/cpp/data_loader.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/cpp/utils.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/cpp/bindings.cpp
 )
 
@@ -86,8 +88,24 @@ target_link_libraries(utils_core PRIVATE Eigen3::Eigen)
 
 
 # link distributions_core and utils_core to pgm (nb_module)
+target_link_libraries(_pgm PRIVATE hmm_core)
 target_link_libraries(_pgm PRIVATE distributions_core)
 target_link_libraries(_pgm PRIVATE data_loader_core)
 target_link_libraries(_pgm PRIVATE utils_core)
 target_link_libraries(_pgm PRIVATE trainer_core)
+
+if(BUILD_CPP_TESTS)
+    include(FetchContent)
+    FetchContent_Declare(
+        googletest
+        URL https://github.com/google/googletest/archive/refs/tags/v1.17.0.tar.gz
+    )
+    set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+    FetchContent_MakeAvailable(googletest)
+
+    add_executable(utils_tests tests/cpp/utils_test.cpp)
+    target_include_directories(utils_tests PRIVATE include)
+    target_link_libraries(utils_tests PRIVATE utils_core Eigen3::Eigen GTest::gtest_main)
+    add_test(NAME utils_tests COMMAND utils_tests)
+endif()
 

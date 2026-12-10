@@ -115,10 +115,14 @@ constexpr auto log_error = &utils::CppLogger::log_error;
  */
 template<typename T>
 std::ostream& operator<<(std::ostream& os, const std::vector<T>& vec) {
-    size_t i = 0;
-
     os << "[";
-    for(; i < vec.size() - 1; ++i) {
+    if (vec.empty()) {
+        os << "]";
+        return os;
+    }
+
+    size_t i = 0;
+    for (; i < vec.size() - 1; ++i) {
         os << vec.at(i);
         os << " ";
     }

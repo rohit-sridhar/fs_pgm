@@ -51,7 +51,6 @@ void HMMTrainer::initialize() {
             // if i % max_batch_files_ is not 0 but i == total_files this is the last batch,
             // so use the modulo. otherwise use max_batch_files_
             size_t batch_size = i_mod_max != 0 ? i_mod_max : max_batch_files_;
-            
             size_t j;
 
             #pragma omp for schedule(static)
@@ -86,19 +85,15 @@ void HMMTrainer::train_step() {
     
     // global accumulator for parallelized loop below.
     // accumulates in pragma omp critical.
-    log_debug() << "Creating global acc\n";
     auto global_acc = hmm_.create_baum_welch_accumulator();
-    log_debug() << "Created global acc\n";
 
     // Useful vectors containing batch and accumulators
     std::vector<Sequence> batch_files;
     std::vector<std::unique_ptr<HMMBaumWelchAccumulator>> local_accs;
     for (size_t i = 0; i < max_batch_files_; ++i) {
         local_accs.push_back(hmm_.create_baum_welch_accumulator());
-        log_debug() << "Created local accs\n";
     }
 
-    log_debug() << "Init HMM: \n" << hmm_;
     size_t i = 0;
     for (Sequence sequence : data_loader_.stream_sequences()) {
         if (batch_files.size() == max_batch_files_)
@@ -118,9 +113,7 @@ void HMMTrainer::train_step() {
             #pragma omp for schedule(static)
             for (j = 0; j < batch_size; ++j) {
                 const Eigen::MatrixXd& sequence_data = batch_files[j].data;
-                log_debug() << "clear batch " << j << " acc.\n";
                 local_accs[j]->clear();
-                log_debug() << "accumulating batch " << j << ".\n";
                 hmm_.baum_welch_accumulate(sequence_data, *local_accs[j]);
             }
             
@@ -130,11 +123,7 @@ void HMMTrainer::train_step() {
         }
     }
 
-    log_debug() << "Running baum_welch_summarize";
     hmm_.baum_welch_summarize(*global_acc);
-    log_debug() << "Finished baum_welch_summarize";
-
-    log_debug() << "Trained HMM: \n"<< hmm_;
 }
 
 std::ostream& operator<<(std::ostream& os, const HMMTrainer& hmm_trainer) {

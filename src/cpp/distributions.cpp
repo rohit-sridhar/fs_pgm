@@ -40,16 +40,27 @@ SingleDimensionalGaussian::SingleDimensionalGaussian(size_t n_states) : Gaussian
 
 void SingleDimensionalGaussian::set_means(const Eigen::VectorXd& means) {
     Eigen::Index n_states = get_n_states();
-    if (means.size() != n_states)
-        throw std::invalid_argument("error setting means: first dim must be n_states. last dim must be 1.");
+    Eigen::Index means_size = means.size();
+    if (means_size != n_states) {
+        std::ostringstream oss;
+        oss << "error setting means. means_size (" << means_size << ")"
+            << " must be n_states (" << n_states << ")";
+        throw std::invalid_argument(oss.str());
+    }
     
     means_ = means;
 }
 
 void SingleDimensionalGaussian::set_std_devs(const Eigen::VectorXd& std_devs) {
     Eigen::Index n_states = get_n_states();
-    if (std_devs.size() != n_states)
-        throw std::invalid_argument("error setting std devs: first dim must be n_states. last dim must be 1.");
+    Eigen::Index std_devs_size = std_devs.size();
+
+    if (std_devs_size != n_states) {
+        std::ostringstream oss;
+        oss << "error setting means. std_devs_size (" << std_devs_size << ")"
+            << " must be n_states (" << n_states << ")";
+        throw std::invalid_argument(oss.str());
+    }
     
     std_devs_ = std_devs;
 }

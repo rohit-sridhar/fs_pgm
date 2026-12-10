@@ -5,7 +5,7 @@
 /*
  * update baum welch accumulators
  */
-void HMM::update_baum_welch_accumulators_(
+void HMMSV::update_baum_welch_accumulators_(
     const Eigen::MatrixXd& gamma,
     const Eigen::Tensor<double, 3>& xi,
     const Eigen::VectorXd& obs,

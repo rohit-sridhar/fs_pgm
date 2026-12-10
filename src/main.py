@@ -241,9 +241,9 @@ def hmm_load_dir_tests(test_set_seed):
         n_states = get_true_n_states()
 
         hmm = HMM(
+            dim=1,
             n_states=n_states,
             label_set=tuple(alphabet),
-            # ignore_warnings=args.ignore_warnings
         )
         model_name = get_model_name()
         config_file = get_config_file()
@@ -263,6 +263,8 @@ def hmm_load_dir_tests(test_set_seed):
             f.write(str(hmm))
 
         for i in tqdm(range(100)):
+            if i % 10 == 0:
+                logger.debug(str(hmm))
             trainer.train_step()
 
         with open(write_dir / model_name, "a") as f:

@@ -7,10 +7,12 @@
 #include <sstream>
 #include <random>
 #include <cmath>
+#include <algorithm>
 #include <vector>
 #include <string>
 #include <stdexcept>
 #include <Eigen/Dense>
+#include <Eigen/Cholesky>
 #include <unsupported/Eigen/CXX11/Tensor>
 
 /******************** Base Gaussian ********************/
@@ -24,7 +26,6 @@ std::ostream& operator<<(std::ostream& os, const Gaussian& g) {
     os << g.to_string();
     return os;
 }
-
 
 /******************** Single Dimensional Gaussian ********************/
 
@@ -61,6 +62,9 @@ void SingleDimensionalGaussian::set_std_devs(const Eigen::VectorXd& std_devs) {
             << " must be n_states (" << n_states << ")";
         throw std::invalid_argument(oss.str());
     }
+
+    if (!std_devs.allFinite() || !(std_devs.array() > 0.0).all())
+        throw std::invalid_argument("standard deviations must be finite and positive");
     
     std_devs_ = std_devs;
 }
@@ -167,7 +171,8 @@ Eigen::MatrixXd MultiDimensionalGaussian::pdf(const Eigen::MatrixXd& X) const {
         auto diffs_cov = diffs * llt.solve(MatrixXd::Identity(dim, dim));
         auto exponent = (diffs_cov.array() * diffs.array()).rowwise().sum();
 
-        double scalar = 1.0 / (std::pow(2.0 * M_PI, dim / 2.0) * std::sqrt(cov.determinant()));
+        const double sqrt_determinant = llt.matrixLLT().diagonal().prod();
+        double scalar = 1.0 / (std::pow(2.0 * M_PI, dim / 2.0) * sqrt_determinant);
         probs.row(i) = (-0.5 * exponent).array().exp() * scalar;
     }
     
@@ -178,14 +183,35 @@ Eigen::MatrixXd MultiDimensionalGaussian::pdf(const Eigen::MatrixXd& X) const {
  *  set the covariance matrix
  */
 void MultiDimensionalGaussian::set_covs(const Eigen::Tensor<double, 3, Eigen::ColMajor>& covs) {
+    using namespace Eigen;
+
     const auto& dims = covs.dimensions();
     
-    Eigen::Index n_states = get_n_states();
-    Eigen::Index dim = get_dim();
+    Index n_states = get_n_states();
+    Index dim = get_dim();
     
     if (dims[0] != n_states || dims[1] != dim || dims[2] != dim)
         throw std::invalid_argument("first dim must be n_states. last 2 dims must be size dim.");
-    
+
+    if (dim == 0)
+        throw std::invalid_argument("covariance matrices must have positive dimension");
+
+    for (Index state = 0; state < n_states; ++state) {
+        ConstTensorStrideMap covariance(&covs(state, 0, 0), dim, dim, cov_stride_);
+
+        if (!covariance.allFinite())
+            throw std::invalid_argument("covariance matrices must contain only finite values");
+
+        const double scale = std::max(1.0, covariance.cwiseAbs().maxCoeff());
+        const double tolerance = NumTraits<double>::dummy_precision() * scale;
+        if ((covariance - covariance.transpose()).cwiseAbs().maxCoeff() > tolerance)
+            throw std::invalid_argument("covariance matrices must be symmetric");
+
+        LLT<MatrixXd> decomposition(covariance);
+        if (decomposition.info() != Success)
+            throw std::invalid_argument("covariance matrices must be positive definite");
+    }
+
     covs_ = covs;
 }
 

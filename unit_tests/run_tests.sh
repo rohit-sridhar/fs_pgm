@@ -10,6 +10,6 @@
 
 pip install -e .
 cmake -S . -B pgm/unit-tests -DBUILD_CPP_TESTS=ON
-cmake --build pgm/unit-tests --target utils_tests -j
-ctest --test-dir pgm/unit-tests --output-on-failure -R utils_tests
+cmake --build pgm/unit-tests --target utils_tests distributions_tests -j
+ctest --test-dir pgm/unit-tests --output-on-failure
 

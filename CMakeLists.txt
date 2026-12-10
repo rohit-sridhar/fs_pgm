@@ -50,11 +50,6 @@ target_include_directories(distributions_core PUBLIC include)
 target_include_directories(data_loader_core PUBLIC include)
 target_include_directories(utils_core PUBLIC include)
 
-#     ${CMAKE_CURRENT_SOURCE_DIR}/src/cpp/hmm.cpp
-#     ${CMAKE_CURRENT_SOURCE_DIR}/src/cpp/trainer.cpp
-#     ${CMAKE_CURRENT_SOURCE_DIR}/src/cpp/data_loader.cpp
-#     ${CMAKE_CURRENT_SOURCE_DIR}/src/cpp/utils.cpp
-
 # nanobind modules to expose them to python interface
 nanobind_add_module(
     _pgm
@@ -95,6 +90,7 @@ target_link_libraries(_pgm PRIVATE utils_core)
 target_link_libraries(_pgm PRIVATE trainer_core)
 
 if(BUILD_CPP_TESTS)
+    # Fetch gtest
     include(FetchContent)
     FetchContent_Declare(
         googletest
@@ -103,9 +99,20 @@ if(BUILD_CPP_TESTS)
     set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
     FetchContent_MakeAvailable(googletest)
 
-    add_executable(utils_tests tests/cpp/utils_test.cpp)
+    # utils unit tests
+    add_executable(utils_tests unit_tests/cpp/utils_test.cpp)
     target_include_directories(utils_tests PRIVATE include)
     target_link_libraries(utils_tests PRIVATE utils_core Eigen3::Eigen GTest::gtest_main)
     add_test(NAME utils_tests COMMAND utils_tests)
+
+    # distributions unit tests
+    add_executable(distributions_tests unit_tests/cpp/distributions_test.cpp)
+    target_include_directories(distributions_tests PRIVATE include)
+    target_link_libraries(
+        distributions_tests
+        PRIVATE distributions_core utils_core Eigen3::Eigen GTest::gtest_main
+    )
+    add_test(NAME distributions_tests COMMAND distributions_tests)
+
 endif()
 

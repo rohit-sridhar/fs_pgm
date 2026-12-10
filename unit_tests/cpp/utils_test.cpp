@@ -3,6 +3,7 @@
 #include "utils.h"
 
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -57,6 +58,36 @@ TEST_F(UtilsTest, LogStreamAppliesStreamManipulators) {
     EXPECT_EQ(info_messages.front(), "first\nsecond");
 }
 
+TEST_F(UtilsTest, ReportsCallbackExceptionsWithoutThrowingFromDestructor) {
+    utils::CppLogger::set_info_cb([](std::string) {
+        throw std::runtime_error("callback failure");
+    });
+    ::testing::internal::CaptureStderr();
+
+    EXPECT_NO_THROW({
+        auto stream = utils::CppLogger::log_info();
+        stream << "message";
+    });
+
+    const std::string error_output = ::testing::internal::GetCapturedStderr();
+    EXPECT_NE(error_output.find("Log callback failed: callback failure"), std::string::npos);
+}
+
+TEST_F(UtilsTest, ReportsUnknownCallbackExceptions) {
+    utils::CppLogger::set_info_cb([](std::string) {
+        throw 1;
+    });
+    ::testing::internal::CaptureStderr();
+
+    {
+        auto stream = utils::CppLogger::log_info();
+        stream << "message";
+    }
+
+    const std::string error_output = ::testing::internal::GetCapturedStderr();
+    EXPECT_NE(error_output.find("Log callback failed with an unknown exception"), std::string::npos);
+}
+
 TEST_F(UtilsTest, PrintDimsForVector) {
     Eigen::VectorXd vector(3);
 
@@ -80,11 +111,8 @@ TEST_F(UtilsTest, PrintDimsForTensor) {
 
     utils::print_dims(tensor);
 
-    ASSERT_EQ(info_messages.size(), 4);
-    EXPECT_EQ(info_messages[0], "Tensor Shape [Rank 2]: (");
-    EXPECT_EQ(info_messages[1], "2, ");
-    EXPECT_EQ(info_messages[2], "3");
-    EXPECT_EQ(info_messages[3], ")");
+    ASSERT_EQ(info_messages.size(), 1);
+    EXPECT_EQ(info_messages.front(), "Tensor Shape [Rank 2]: (2, 3)");
 }
 
 TEST(VectorStreamTest, EmptyVector) {

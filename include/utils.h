@@ -61,7 +61,7 @@ namespace utils {
         std::ostringstream oss;
         
         explicit LogStream(CppLogger::LogCallback& callback) : cb(callback) {}
-        ~LogStream();
+        ~LogStream() noexcept;
         
         // Accept any streamable type
         template <typename T>
@@ -84,12 +84,13 @@ namespace utils {
     void print_dims(const Eigen::Tensor<Scalar, NumIndices>& tensor) {
         const auto& dims = tensor.dimensions();
         int rank = dims.size();
-        
-        CppLogger::log_info() << "Tensor Shape [Rank " << rank << "]: (";
+
+        auto stream = CppLogger::log_info();
+        stream << "Tensor Shape [Rank " << rank << "]: (";
         for (int i = 0; i < NumIndices; ++i) {
-            CppLogger::log_info() << dims[i] << (i < NumIndices - 1 ? ", " : "");
+            stream << dims[i] << (i < NumIndices - 1 ? ", " : "");
         }
-        CppLogger::log_info() << ")";
+        stream << ")";
     }
     
     /*

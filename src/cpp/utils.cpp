@@ -6,6 +6,8 @@
 #include <functional>
 #include <string>
 #include <vector>
+#include <cstdio>
+#include <exception>
 
 #include <Eigen/Dense>
 
@@ -14,9 +16,14 @@ namespace utils {
 
     // Log Stream destructor outputs to python logging
     // callback
-    LogStream::~LogStream() {
-        if (cb) {
-            cb(oss.str());
+    LogStream::~LogStream() noexcept {
+        try {
+            if (cb)
+                cb(oss.str());
+        } catch (const std::exception& e) {
+            std::fprintf(stderr, "Log callback failed: %s\n", e.what());
+        } catch (...) {
+            std::fputs("Log callback failed with an unknown exception\n", stderr);
         }
     }
 
